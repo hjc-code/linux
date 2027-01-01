@@ -1,0 +1,91 @@
+name: Build Kernel
+
+on:
+  workflow_dispatch:
+    inputs:
+      defconfig:
+        description: "defconfig to build with"
+        required: true
+        default: "msm8916_defconfig"
+      build_modules:
+        description: "Also build modules (needed later for KernelSU LKM)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kernel-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      ARCH: arm64
+      CROSS_COMPILE: aarch64-linux-gnu-
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+    steps:
+      - name: Checkout kernel
+        uses: actions/checkout@v4
+
+      - name: Install build deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential ccache flex gcc-aarch64-linux-gnu \
+            libelf-dev libssl-dev python3 xz-utils zstd
+
+      - name: Restore ccache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-${{ github.ref_name }}-${{ hashFiles('arch/arm64/configs/*') }}
+          restore-keys: |
+            ccache-${{ github.ref_name }}-
+            ccache-
+
+      - name: Configure
+        run: |
+          export PATH="/usr/lib/ccache:$PATH"
+          make O=out ${{ inputs.defconfig }}
+          if [ -f oppo-a57.fragment ]; then
+            ./scripts/kconfig/merge_config.sh -O out out/.config oppo-a57.fragment
+          fi
+          make O=out olddefconfig
+          cp out/.config final.config
+
+      - name: Build Image.gz + dtbs
+        run: |
+          export PATH="/usr/lib/ccache:$PATH"
+          ccache --max-size=2G
+          make O=out -j"$(nproc)" Image.gz dtbs
+          ccache --show-stats || true
+
+      - name: Build modules
+        if: ${{ inputs.build_modules }}
+        run: |
+          export PATH="/usr/lib/ccache:$PATH"
+          make O=out -j"$(nproc)" modules
+          mkdir -p out-artifacts/modules
+          make O=out INSTALL_MOD_PATH="$GITHUB_WORKSPACE/out-artifacts/modules" modules_install
+
+      - name: Collect artifacts
+        run: |
+          mkdir -p out-artifacts/boot
+          cp out/arch/arm64/boot/Image.gz out-artifacts/boot/
+          find out/arch/arm64/boot/dts/qcom -name '*.dtb' \
+            \( -iname '*msm8940*' -o -iname '*msm8937*' -o -iname '*santoni*' -o -iname '*ugg*' \) \
+            -exec cp {} out-artifacts/boot/ \; || true
+          cp final.config out-artifacts/
+          ls -lhR out-artifacts | head -n 100
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: oppo-a57-kernel-${{ github.run_number }}
+          path: out-artifacts/
+          retention-days: 14
+          if-no-files-found: error
