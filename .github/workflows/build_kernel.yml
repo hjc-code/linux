@@ -55,7 +55,7 @@ jobs:
       - name: Configure
         run: |
           export PATH="/usr/lib/ccache:$PATH"
-          make O=out ${{ inputs.defconfig }}
+          make O=out ${{ inputs.defconfig || 'msm8916_defconfig' }}
           if [ -f oppo-a57.fragment ]; then
             ./scripts/kconfig/merge_config.sh -O out out/.config oppo-a57.fragment
           fi
@@ -70,7 +70,7 @@ jobs:
           ccache --show-stats || true
 
       - name: Build modules
-        if: ${{ inputs.build_modules }}
+        if: ${{ inputs.build_modules != false }}
         run: |
           export PATH="/usr/lib/ccache:$PATH"
           make O=out -j"$(nproc)" modules
@@ -130,7 +130,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload modules artifact
-        if: ${{ inputs.build_modules }}
+        if: ${{ inputs.build_modules != false }}
         uses: actions/upload-artifact@v4
         with:
           name: oppo-a57-modules-${{ github.run_number }}
