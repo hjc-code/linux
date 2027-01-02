@@ -1,0 +1,157 @@
+// SPDX-License-Identifier: BSD-3-Clause
+/*
+ * OPPO A57 (2016, MSM8940) board device tree - SKELETON
+ *
+ * Based on msm8940-xiaomi-santoni.dts structure from msm89x7-mainline
+ * (branch msm89x7/7.1.3) and on-device forensics from 2027-01-02:
+ *   - Panel: BOE 16061 / Himax HX8394F, 720x1280, single DSI video mode
+ *     (mdss_dsi_oppo16061boe_hx8394f_720p_video)
+ *   - Touch: Goodix GT5688
+ *   - Backlight: LM3697 (max_brightness 2047)
+ *   - PMIC: PMI8950 (+ PM8937), RAM 3 GB, eMMC on sdhc_1 (7824900.sdhci)
+ *
+ * TODO markers are values that MUST be confirmed from the stock DTB /
+ * downstream 4.9 DTS before this can boot usefully. Do not flash a
+ * kernel built from this skeleton expecting a working display yet;
+ * first goal is only: kernel boots via lk2nd to a shell / simplefb.
+ *
+ * All panel variants (HX8394F, NT35521S, ...) are to be supported
+ * eventually via lk2nd panel selection; this file starts with the
+ * BOE HX8394F unit in hand.
+ */
+
+/dts-v1/;
+
+#include <dt-bindings/arm/qcom,ids.h>
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/input/input.h>
+#include <dt-bindings/leds/common.h>
+#include "msm8940.dtsi"
+#include "pm8937.dtsi"
+#include "pmi8950.dtsi"
+#include "msm8937-qdsp6.dtsi"
+
+/ {
+	model = "OPPO A57";
+	compatible = "oppo,a57", "qcom,msm8940";
+	chassis-type = "handset";
+
+	qcom,msm-id = <QCOM_ID_MSM8940 0x0>;
+	/* TODO: confirm from stock DTB (qcom,board-id / qcom,pmic-id) */
+	qcom,board-id = <0x0 0x0>;
+
+	aliases {
+		serial0 = &blsp1_uart2;
+		mmc0 = &sdhc_1;
+		mmc1 = &sdhc_2;
+	};
+
+	battery: battery {
+		compatible = "simple-battery";
+
+		/* TODO: confirm capacity (sources disagree: 2820 vs 2900 mAh) */
+		charge-full-design-microamp-hours = <2820000>;
+		voltage-min-design-microvolt = <3400000>;
+		voltage-max-design-microvolt = <4350000>;
+	};
+
+	chosen {
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+
+		stdout-path = "framebuffer0";
+
+		/* lk2nd sets up the panel; simplefb is the first milestone.
+		 * TODO: confirm framebuffer address from lk2nd / stock.
+		 */
+		framebuffer0: framebuffer@90001000 {
+			compatible = "simple-framebuffer";
+			reg = <0x0 0x90001000 0x0 (720 * 1280 * 3)>;
+			width = <720>;
+			height = <1280>;
+			stride = <(720 * 3)>;
+			format = "r8g8b8";
+
+			clocks = <&gcc GCC_MDSS_AHB_CLK>,
+				 <&gcc GCC_MDSS_AXI_CLK>,
+				 <&gcc GCC_MDSS_VSYNC_CLK>,
+				 <&gcc GCC_MDSS_MDP_CLK>,
+				 <&gcc GCC_MDSS_BYTE0_CLK>,
+				 <&gcc GCC_MDSS_PCLK0_CLK>,
+				 <&gcc GCC_MDSS_ESC0_CLK>;
+			power-domains = <&gcc MDSS_GDSC>;
+			status = "disabled";
+		};
+	};
+
+	reserved-memory {
+		/delete-node/ reserved@85b00000;
+
+		/* QSEECOM - TODO: confirm against stock reserved-memory */
+		reserved@84a00000 {
+			reg = <0x0 0x84a00000 0x0 0x1900000>;
+			no-map;
+		};
+
+		framebuffer_mem: memory@90001000 {
+			reg = <0x0 0x90001000 0x0 (720 * 1280 * 3)>;
+			no-map;
+		};
+	};
+
+	vph_pwr: vph-pwr-regulator {
+		compatible = "regulator-fixed";
+		regulator-name = "vph_pwr";
+		regulator-min-microvolt = <3700000>;
+		regulator-max-microvolt = <3700000>;
+		regulator-always-on;
+		regulator-boot-on;
+	};
+
+	/* TODO: volume keys GPIO numbers from stock DTS.
+	 * Power key is qpnp_pon (PMI8950), handled in pmi8950.dtsi.
+	 */
+	gpio-keys {
+		compatible = "gpio-keys";
+		status = "disabled";
+	};
+
+	/* TODO: LM3697 backlight on I2C - bus/address/GPIO from stock DTS.
+	 * TODO: Goodix GT5688 touch on I2C - bus/address/IRQ/reset GPIO.
+	 * TODO: HX8394F panel node + DSI PHY timings from stock panel DTS.
+	 * TODO: charger / fuel gauge (PMI8950 SMB + BMS), thermal zones.
+	 * TODO: audio (msm8952-snd-card), WCNSS, modem/ADSP firmware nodes.
+	 * TODO: sensors, camera (IMX258/S5K3P3SP), fingerprint (FPC1020).
+	 */
+};
+
+&blsp1_uart2 {
+	status = "okay";
+};
+
+/* eMMC */
+&sdhc_1 {
+	/* TODO: confirm supplies against stock DTS */
+	vmmc-supply = <&pm8937_l8>;
+	vqmmc-supply = <&pm8937_l5>;
+	status = "okay";
+};
+
+/* SD card - TODO: cd-gpios and supplies from stock DTS */
+&sdhc_2 {
+	status = "disabled";
+};
+
+&usb {
+	dr_mode = "otg";
+	status = "okay";
+};
+
+&usb_hs_phy {
+	/* TODO: confirm supplies against stock DTS */
+	vdd-supply = <&pm8937_l2>;
+	vdda1p8-supply = <&pm8937_l7>;
+	vdda3p3-supply = <&pm8937_l13>;
+	status = "okay";
+};
