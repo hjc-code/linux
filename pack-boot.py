@@ -17,7 +17,7 @@ def main():
     ramdisk = open(sys.argv[2], "rb").read()
     out = sys.argv[3]
     cmdline = (sys.argv[4] if len(sys.argv) > 4 else
-               "console=tty0 console=ttyMSM0,115200 earlycon").encode()
+               "console=tty0 loglevel=8 earlyprintk ignore_loglevel printk.devkmsg=on").encode()
     base, page = 0x80000000, 2048
     kaddr, raddr, saddr, taddr = base+0x8000, base+0x1000000, 0, base+0x100
     sha = hashlib.sha1()

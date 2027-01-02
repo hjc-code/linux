@@ -97,8 +97,11 @@ jobs:
           mount -t proc proc /proc
           mount -t sysfs sysfs /sys
           mount -t devtmpfs devtmpfs /dev
-          echo "=== OPPO A57 mainline initramfs shell ==="
-          uname -a
+          echo "=== OPPO A57 mainline initramfs shell ===" > /dev/tty0
+          uname -a > /dev/tty0
+          dmesg > /dev/tty0
+          echo "auto-reboot in 60s if shell unreachable" > /dev/tty0
+          (sleep 60; reboot -f) &
           exec sh
           INIT
           chmod +x initramfs/init
