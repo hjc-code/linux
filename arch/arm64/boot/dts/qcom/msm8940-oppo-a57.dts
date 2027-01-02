@@ -141,6 +141,9 @@
  * starting point - TODO: confirm every rail against the stock DTS.
  */
 &rpm_requests {
+	regulators-0 {
+		compatible = "qcom,rpm-pm8937-regulators";
+
 		vdd_s1-supply = <&vph_pwr>;
 		vdd_s2-supply = <&vph_pwr>;
 		vdd_s3-supply = <&vph_pwr>;
@@ -259,9 +262,6 @@
 			regulator-max-microvolt = <1200000>;
 		};
 	};
-};
-
-/* eMMC */
 };
 
 &blsp1_uart2 {
